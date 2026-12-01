@@ -11,11 +11,11 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || 'shadussy',
-  database: process.env.DB_NAME || 'money_control',
+  host: process.env.DB_HOST || process.env.MYSQLHOST || 'localhost',
+  port: Number(process.env.DB_PORT || process.env.MYSQLPORT) || 3306,
+  user: process.env.DB_USER || process.env.MYSQLUSER || 'root',
+  password: process.env.DB_PASSWORD || process.env.MYSQLPASSWORD || 'shadussy',
+  database: process.env.DB_NAME || process.env.MYSQLDATABASE || 'money_control',
   waitForConnections: true,
   connectionLimit: 10
 });
@@ -58,7 +58,7 @@ function validarMovimiento(body) {
   };
 }
 
-// Consultar movimientos y resumen
+// Consultar movimientos, resumen y meta de ahorro semanal
 app.get('/api/movimientos', async (req, res) => {
   try {
     const tipoFiltro = typeof req.query.tipo === 'string' ? req.query.tipo.trim().toLowerCase() : '';
@@ -86,11 +86,27 @@ app.get('/api/movimientos', async (req, res) => {
       FROM movimientos
     `);
 
+    const [ahorroSemanaRows] = await pool.execute(`
+      SELECT
+        COALESCE(SUM(monto), 0) AS ahorroSemana
+      FROM movimientos
+      WHERE tipo = 'ahorro'
+        AND YEARWEEK(fecha, 1) = YEARWEEK(CURDATE(), 1)
+    `);
+
+    const [metaRows] = await pool.execute(`
+      SELECT monto_meta
+      FROM meta_ahorro_semanal
+      WHERE id = 1
+    `);
+
     const totales = totalesRows[0];
     const ingresos = Number(totales.totalIngresos);
     const gastos = Number(totales.totalGastos);
     const ahorros = Number(totales.totalAhorros);
     const disponible = Number((ingresos - gastos - ahorros).toFixed(2));
+    const ahorroSemana = Number(ahorroSemanaRows[0]?.ahorroSemana || 0);
+    const metaSemanal = Number(metaRows[0]?.monto_meta || 0);
 
     res.json({
       movimientos: filas.map((m) => ({ ...m, monto: Number(m.monto) })),
@@ -99,6 +115,12 @@ app.get('/api/movimientos', async (req, res) => {
         gastos,
         ahorros,
         disponible
+      },
+      metaAhorro: {
+        metaSemanal,
+        ahorroSemana,
+        restante: Number(Math.max(metaSemanal - ahorroSemana, 0).toFixed(2)),
+        porcentaje: metaSemanal > 0 ? Math.min(Number(((ahorroSemana / metaSemanal) * 100).toFixed(1)), 100) : 0
       }
     });
   } catch (error) {
@@ -135,6 +157,40 @@ app.post('/api/movimientos', async (req, res) => {
   }
 });
 
+// Editar un movimiento existente
+app.put('/api/movimientos/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ mensaje: 'El ID del movimiento no es válido.' });
+  }
+
+  const { errores, datos } = validarMovimiento(req.body || {});
+  if (errores.length > 0) {
+    return res.status(400).json({ mensaje: errores.join(' ') });
+  }
+
+  try {
+    const [resultado] = await pool.execute(
+      `UPDATE movimientos
+       SET tipo = ?, categoria = ?, descripcion = ?, monto = ?, fecha = ?
+       WHERE id = ?`,
+      [datos.tipo, datos.categoria, datos.descripcion, datos.monto, datos.fecha, id]
+    );
+
+    if (resultado.affectedRows === 0) {
+      return res.status(404).json({ mensaje: 'No se encontró el movimiento indicado.' });
+    }
+
+    res.json({
+      mensaje: 'Movimiento actualizado correctamente.',
+      movimiento: { id, ...datos }
+    });
+  } catch (error) {
+    console.error('Error al actualizar movimiento:', error);
+    res.status(500).json({ mensaje: 'Error interno al actualizar el movimiento en MySQL.' });
+  }
+});
+
 // Eliminar un movimiento por ID
 app.delete('/api/movimientos/:id', async (req, res) => {
   const id = Number(req.params.id);
@@ -157,6 +213,34 @@ app.delete('/api/movimientos/:id', async (req, res) => {
   } catch (error) {
     console.error('Error al eliminar movimiento:', error);
     res.status(500).json({ mensaje: 'Error interno al eliminar el movimiento en MySQL.' });
+  }
+});
+
+// Actualizar la meta de ahorro semanal
+app.put('/api/meta-ahorro', async (req, res) => {
+  const meta = Number(req.body?.montoMeta);
+
+  if (!Number.isFinite(meta) || meta < 0) {
+    return res.status(400).json({ mensaje: 'La meta semanal debe ser un número igual o mayor que 0.' });
+  }
+
+  const montoRedondeado = Number(meta.toFixed(2));
+
+  try {
+    await pool.execute(
+      `INSERT INTO meta_ahorro_semanal (id, monto_meta)
+       VALUES (1, ?)
+       ON DUPLICATE KEY UPDATE monto_meta = VALUES(monto_meta)`,
+      [montoRedondeado]
+    );
+
+    res.json({
+      mensaje: 'Meta de ahorro semanal actualizada.',
+      metaSemanal: montoRedondeado
+    });
+  } catch (error) {
+    console.error('Error al actualizar meta de ahorro:', error);
+    res.status(500).json({ mensaje: 'Error interno al guardar la meta de ahorro.' });
   }
 });
 

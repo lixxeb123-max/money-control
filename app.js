@@ -1,4 +1,8 @@
 const formMovimiento = document.getElementById('form-movimiento');
+const tituloFormulario = document.getElementById('titulo-formulario');
+const btnGuardarMovimiento = document.getElementById('btn-guardar-movimiento');
+const btnCancelarEdicion = document.getElementById('btn-cancelar-edicion');
+
 const inputTipo = document.getElementById('tipo');
 const inputCategoria = document.getElementById('categoria');
 const inputMonto = document.getElementById('monto');
@@ -12,6 +16,14 @@ const totalIngresosEl = document.getElementById('total-ingresos');
 const totalGastosEl = document.getElementById('total-gastos');
 const totalAhorrosEl = document.getElementById('total-ahorros');
 const saldoDisponibleEl = document.getElementById('saldo-disponible');
+
+const formMeta = document.getElementById('form-meta');
+const inputMeta = document.getElementById('input-meta');
+const resumenMetaTexto = document.getElementById('resumen-meta-texto');
+const barraMeta = document.getElementById('barra-meta');
+
+let idEnEdicion = null;
+let movimientosActuales = [];
 
 function asignarFechaHoy() {
   const hoy = new Date();
@@ -36,6 +48,31 @@ function formatearMoneda(valor) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
+}
+
+function salirModoEdicion() {
+  idEnEdicion = null;
+  tituloFormulario.textContent = 'Registrar movimiento';
+  btnGuardarMovimiento.textContent = 'Guardar movimiento';
+  btnCancelarEdicion.classList.add('oculto');
+  formMovimiento.reset();
+  asignarFechaHoy();
+}
+
+function iniciarEdicion(mov) {
+  ocultarAlerta();
+  idEnEdicion = mov.id;
+  tituloFormulario.textContent = `Editando movimiento #${mov.id}`;
+  btnGuardarMovimiento.textContent = 'Actualizar movimiento';
+  btnCancelarEdicion.classList.remove('oculto');
+
+  inputTipo.value = mov.tipo;
+  inputCategoria.value = mov.categoria;
+  inputMonto.value = mov.monto;
+  inputFecha.value = mov.fecha;
+  inputDescripcion.value = mov.descripcion;
+
+  formMovimiento.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function validarFormulario() {
@@ -71,6 +108,19 @@ function renderizarResumen(resumen) {
   saldoDisponibleEl.textContent = `$${formatearMoneda(resumen.disponible)}`;
 }
 
+function renderizarMetaAhorro(metaAhorro) {
+  if (!metaAhorro) return;
+
+  const { metaSemanal, ahorroSemana, porcentaje } = metaAhorro;
+  resumenMetaTexto.textContent =
+    `Meta: $${formatearMoneda(metaSemanal)} · Ahorrado esta semana: $${formatearMoneda(ahorroSemana)} (${porcentaje}%)`;
+  barraMeta.style.width = `${porcentaje}%`;
+
+  if (document.activeElement !== inputMeta && !inputMeta.value) {
+    inputMeta.value = metaSemanal > 0 ? metaSemanal : '';
+  }
+}
+
 function crearCelda(texto, clase) {
   const td = document.createElement('td');
   td.textContent = texto;
@@ -82,8 +132,9 @@ function crearCelda(texto, clase) {
 
 function renderizarMovimientos(movimientos) {
   cuerpoTabla.innerHTML = '';
+  movimientosActuales = Array.isArray(movimientos) ? movimientos : [];
 
-  if (!Array.isArray(movimientos) || movimientos.length === 0) {
+  if (movimientosActuales.length === 0) {
     const tr = document.createElement('tr');
     const td = crearCelda('No hay movimientos registrados para este filtro.', 'estado-vacio');
     td.colSpan = 6;
@@ -92,7 +143,7 @@ function renderizarMovimientos(movimientos) {
     return;
   }
 
-  for (const mov of movimientos) {
+  for (const mov of movimientosActuales) {
     const tr = document.createElement('tr');
 
     tr.appendChild(crearCelda(mov.fecha));
@@ -108,18 +159,30 @@ function renderizarMovimientos(movimientos) {
     tr.appendChild(crearCelda(mov.descripcion));
     tr.appendChild(crearCelda(`$${formatearMoneda(mov.monto)}`, 'col-monto'));
 
-    const tdAccion = document.createElement('td');
+    const tdAcciones = document.createElement('td');
+    tdAcciones.style.display = 'flex';
+    tdAcciones.style.gap = '6px';
+
+    const btnEditar = document.createElement('button');
+    btnEditar.type = 'button';
+    btnEditar.className = 'btn-editar';
+    btnEditar.textContent = 'Editar';
+    btnEditar.addEventListener('click', () => iniciarEdicion(mov));
+
     const btnEliminar = document.createElement('button');
     btnEliminar.type = 'button';
     btnEliminar.className = 'btn-eliminar';
     btnEliminar.textContent = 'Eliminar';
     btnEliminar.addEventListener('click', () => eliminarMovimiento(mov.id));
-    tdAccion.appendChild(btnEliminar);
-    tr.appendChild(tdAccion);
+
+    tdAcciones.appendChild(btnEditar);
+    tdAcciones.appendChild(btnEliminar);
+    tr.appendChild(tdAcciones);
 
     cuerpoTabla.appendChild(tr);
   }
 }
+
 async function eliminarMovimiento(id) {
   ocultarAlerta();
 
@@ -132,6 +195,10 @@ async function eliminarMovimiento(id) {
     if (!respuesta.ok) {
       mostrarAlerta(data.mensaje || 'No se pudo eliminar el movimiento.', 'error');
       return;
+    }
+
+    if (idEnEdicion === id) {
+      salirModoEdicion();
     }
 
     mostrarAlerta(data.mensaje || 'Movimiento eliminado correctamente.', 'exito');
@@ -155,6 +222,7 @@ async function cargarMovimientos() {
     }
 
     renderizarResumen(data.resumen);
+    renderizarMetaAhorro(data.metaAhorro);
     renderizarMovimientos(data.movimientos);
   } catch (error) {
     mostrarAlerta('Error de conexión con el servidor al consultar los registros.', 'error');
@@ -179,9 +247,13 @@ formMovimiento.addEventListener('submit', async (evento) => {
     descripcion: inputDescripcion.value.trim()
   };
 
+  const esEdicion = idEnEdicion !== null;
+  const url = esEdicion ? `/api/movimientos/${encodeURIComponent(idEnEdicion)}` : '/api/movimientos';
+  const metodo = esEdicion ? 'PUT' : 'POST';
+
   try {
-    const respuesta = await fetch('/api/movimientos', {
-      method: 'POST',
+    const respuesta = await fetch(url, {
+      method: metodo,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
@@ -193,13 +265,50 @@ formMovimiento.addEventListener('submit', async (evento) => {
       return;
     }
 
-    mostrarAlerta(data.mensaje || 'Movimiento guardado correctamente.', 'exito');
-    formMovimiento.reset();
-    asignarFechaHoy();
+    mostrarAlerta(
+      data.mensaje || (esEdicion ? 'Movimiento actualizado correctamente.' : 'Movimiento guardado correctamente.'),
+      'exito'
+    );
+    salirModoEdicion();
     await cargarMovimientos();
   } catch (error) {
     mostrarAlerta('Error de conexión con el servidor al guardar el movimiento.', 'error');
   }
+});
+
+formMeta.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  ocultarAlerta();
+
+  const montoMeta = Number(inputMeta.value);
+  if (!Number.isFinite(montoMeta) || montoMeta < 0) {
+    mostrarAlerta('Ingresa una meta semanal válida (0 o mayor).', 'error');
+    return;
+  }
+
+  try {
+    const respuesta = await fetch('/api/meta-ahorro', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ montoMeta })
+    });
+    const data = await respuesta.json();
+
+    if (!respuesta.ok) {
+      mostrarAlerta(data.mensaje || 'No se pudo actualizar la meta semanal.', 'error');
+      return;
+    }
+
+    mostrarAlerta(data.mensaje || 'Meta de ahorro semanal actualizada.', 'exito');
+    await cargarMovimientos();
+  } catch (error) {
+    mostrarAlerta('Error de conexión con el servidor al guardar la meta.', 'error');
+  }
+});
+
+btnCancelarEdicion.addEventListener('click', () => {
+  ocultarAlerta();
+  salirModoEdicion();
 });
 
 filtroTipo.addEventListener('change', cargarMovimientos);
