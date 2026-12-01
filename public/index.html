@@ -32,8 +32,24 @@
       </article>
     </section>
 
-    <section class="panel" aria-label="Registrar movimiento">
-      <h2>Registrar movimiento</h2>
+    <section class="panel" aria-label="Meta de ahorro semanal">
+      <h2>Meta de ahorro semanal</h2>
+      <p id="resumen-meta-texto">Meta: $0.00 · Ahorrado esta semana: $0.00 (0%)</p>
+      <div class="barra-progreso" style="background:#e5e7eb;border-radius:8px;height:12px;overflow:hidden;margin:10px 0;">
+        <div id="barra-meta" style="width:0%;height:100%;background:#16a34a;transition:width 0.3s ease;"></div>
+      </div>
+
+      <form id="form-meta" novalidate style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="campo" style="flex:1;min-width:180px;margin:0;">
+          <label for="input-meta">Definir meta semanal ($)</label>
+          <input type="number" id="input-meta" step="0.01" min="0" placeholder="0.00" required />
+        </div>
+        <button type="submit" class="btn-primario">Guardar meta</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-label="Registrar o editar movimiento">
+      <h2 id="titulo-formulario">Registrar movimiento</h2>
       <div id="mensaje-alerta" class="alerta oculto" role="alert"></div>
 
       <form id="form-movimiento" novalidate>
@@ -54,10 +70,19 @@
               type="text"
               id="categoria"
               name="categoria"
+              list="sugerencias-categoria"
               maxlength="60"
-              placeholder="Ej. Mesada, Transporte, Merienda"
+              placeholder="Ej. Transporte, Merienda, Materiales"
               required
             />
+            <datalist id="sugerencias-categoria">
+              <option value="Transporte"></option>
+              <option value="Merienda"></option>
+              <option value="Materiales"></option>
+              <option value="Mesada"></option>
+              <option value="Alimentación"></option>
+              <option value="Ahorro semanal"></option>
+            </datalist>
           </div>
 
           <div class="campo">
@@ -86,12 +111,15 @@
             id="descripcion"
             name="descripcion"
             maxlength="150"
-            placeholder="Ej. Pasaje de autobús o aporte para libros"
+            placeholder="Ej. Pasaje de autobús, merienda o útiles escolares"
             required
           />
         </div>
 
-        <button type="submit" class="btn-primario">Guardar movimiento</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="submit" id="btn-guardar-movimiento" class="btn-primario">Guardar movimiento</button>
+          <button type="button" id="btn-cancelar-edicion" class="btn-secundario oculto">Cancelar edición</button>
+        </div>
       </form>
     </section>
 
@@ -118,11 +146,12 @@
               <th>Categoría</th>
               <th>Descripción</th>
               <th class="col-monto">Monto</th>
+              <th>Acciones</th>
             </tr>
           </thead>
           <tbody id="cuerpo-tabla">
             <tr>
-              <td colspan="5" class="estado-vacio">Cargando registros...</td>
+              <td colspan="6" class="estado-vacio">Cargando registros...</td>
             </tr>
           </tbody>
         </table>
