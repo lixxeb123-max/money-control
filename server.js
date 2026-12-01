@@ -135,6 +135,31 @@ app.post('/api/movimientos', async (req, res) => {
   }
 });
 
+// Eliminar un movimiento por ID
+app.delete('/api/movimientos/:id', async (req, res) => {
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ mensaje: 'El ID del movimiento no es válido.' });
+  }
+
+  try {
+    const [resultado] = await pool.execute(
+      'DELETE FROM movimientos WHERE id = ?',
+      [id]
+    );
+
+    if (resultado.affectedRows === 0) {
+      return res.status(404).json({ mensaje: 'No se encontró el movimiento indicado.' });
+    }
+
+    res.json({ mensaje: 'Movimiento eliminado correctamente.' });
+  } catch (error) {
+    console.error('Error al eliminar movimiento:', error);
+    res.status(500).json({ mensaje: 'Error interno al eliminar el movimiento en MySQL.' });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Servidor Money Control activo en http://localhost:${PORT}`);
 });
