@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Money Control — Control Semanal Estudiantil</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="encabezado">
+    <h1>Money Control</h1>
+    <p>Organiza tus ingresos, gastos y ahorros semanales de forma sencilla.</p>
+  </header>
+
+  <main class="contenedor">
+    <section class="resumen" aria-label="Resumen financiero">
+      <article class="tarjeta ingreso">
+        <h2>Ingresos</h2>
+        <p id="total-ingresos" class="cifra">$0.00</p>
+      </article>
+      <article class="tarjeta gasto">
+        <h2>Gastos</h2>
+        <p id="total-gastos" class="cifra">$0.00</p>
+      </article>
+      <article class="tarjeta ahorro">
+        <h2>Ahorros</h2>
+        <p id="total-ahorros" class="cifra">$0.00</p>
+      </article>
+      <article class="tarjeta disponible">
+        <h2>Saldo disponible</h2>
+        <p id="saldo-disponible" class="cifra">$0.00</p>
+      </article>
+    </section>
+
+    <section class="panel" aria-label="Registrar movimiento">
+      <h2>Registrar movimiento</h2>
+      <div id="mensaje-alerta" class="alerta oculto" role="alert"></div>
+
+      <form id="form-movimiento" novalidate>
+        <div class="fila-campos">
+          <div class="campo">
+            <label for="tipo">Tipo</label>
+            <select id="tipo" name="tipo" required>
+              <option value="">Selecciona una opción</option>
+              <option value="ingreso">Ingreso</option>
+              <option value="gasto">Gasto</option>
+              <option value="ahorro">Ahorro</option>
+            </select>
+          </div>
+
+          <div class="campo">
+            <label for="categoria">Categoría</label>
+            <input
+              type="text"
+              id="categoria"
+              name="categoria"
+              maxlength="60"
+              placeholder="Ej. Mesada, Transporte, Merienda"
+              required
+            />
+          </div>
+
+          <div class="campo">
+            <label for="monto">Monto</label>
+            <input
+              type="number"
+              id="monto"
+              name="monto"
+              step="0.01"
+              min="0.01"
+              placeholder="0.00"
+              required
+            />
+          </div>
+
+          <div class="campo">
+            <label for="fecha">Fecha</label>
+            <input type="date" id="fecha" name="fecha" required />
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="descripcion">Descripción</label>
+          <input
+            type="text"
+            id="descripcion"
+            name="descripcion"
+            maxlength="150"
+            placeholder="Ej. Pasaje de autobús o aporte para libros"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn-primario">Guardar movimiento</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-label="Historial de movimientos">
+      <div class="cabecera-tabla">
+        <h2>Registros almacenados</h2>
+        <div class="campo-filtro">
+          <label for="filtro-tipo">Filtrar por tipo:</label>
+          <select id="filtro-tipo">
+            <option value="todos">Todos</option>
+            <option value="ingreso">Ingresos</option>
+            <option value="gasto">Gastos</option>
+            <option value="ahorro">Ahorros</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="tabla-responsiva">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Categoría</th>
+              <th>Descripción</th>
+              <th class="col-monto">Monto</th>
+            </tr>
+          </thead>
+          <tbody id="cuerpo-tabla">
+            <tr>
+              <td colspan="5" class="estado-vacio">Cargando registros...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
